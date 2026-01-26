@@ -125,6 +125,7 @@ namespace HOLOD_PP.Forms
             this.dgvEmployees.ReadOnly = true;
             this.dgvEmployees.RowHeadersVisible = false;
             this.dgvEmployees.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            this.dgvEmployees.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             this.dgvEmployees.Size = new Size(1120, 550);
             this.dgvEmployees.DefaultCellStyle.Font = new Font("Segoe UI", 9F);
             this.dgvEmployees.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 251);
@@ -138,6 +139,7 @@ namespace HOLOD_PP.Forms
             this.btnAdd.ForeColor = Color.White;
             this.btnAdd.Location = new Point(20, 670);
             this.btnAdd.Size = new Size(120, 35);
+            this.btnAdd.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             this.btnAdd.Text = "+ Добавить";
             this.btnAdd.Cursor = Cursors.Hand;
             this.btnAdd.Click += btnAdd_Click;
@@ -150,6 +152,7 @@ namespace HOLOD_PP.Forms
             this.btnEdit.ForeColor = Color.White;
             this.btnEdit.Location = new Point(150, 670);
             this.btnEdit.Size = new Size(120, 35);
+            this.btnEdit.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             this.btnEdit.Text = "✎ Редактировать";
             this.btnEdit.Cursor = Cursors.Hand;
             this.btnEdit.Click += btnEdit_Click;
@@ -162,6 +165,7 @@ namespace HOLOD_PP.Forms
             this.btnDelete.ForeColor = Color.White;
             this.btnDelete.Location = new Point(280, 670);
             this.btnDelete.Size = new Size(120, 35);
+            this.btnDelete.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             this.btnDelete.Text = "✗ Удалить";
             this.btnDelete.Cursor = Cursors.Hand;
             this.btnDelete.Click += btnDelete_Click;
@@ -174,6 +178,7 @@ namespace HOLOD_PP.Forms
             this.btnRefresh.ForeColor = Color.White;
             this.btnRefresh.Location = new Point(1020, 670);
             this.btnRefresh.Size = new Size(120, 35);
+            this.btnRefresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             this.btnRefresh.Text = "↻ Обновить";
             this.btnRefresh.Cursor = Cursors.Hand;
             this.btnRefresh.Click += btnRefresh_Click;
@@ -195,9 +200,13 @@ namespace HOLOD_PP.Forms
             this.Controls.Add(this.btnRefresh);
             this.Name = "EmployeeListForm";
             this.Text = "Список сотрудников";
+            this.WindowState = FormWindowState.Maximized;
             ((System.ComponentModel.ISupportInitialize)(this.dgvEmployees)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
+            
+            // Обработчик изменения размера для правильного масштабирования
+            this.Resize += EmployeeListForm_Resize;
         }
 
         private void LoadDepartments()
@@ -320,16 +329,48 @@ namespace HOLOD_PP.Forms
                 var result = MessageBox.Show("Вы уверены, что хотите удалить этого сотрудника?", "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (result == DialogResult.Yes)
                 {
-                    var row = dgvEmployees.SelectedRows[0];
-                    int employeeId = (int)row.Cells["Id"].Value;
-                    DatabaseHelper.DeleteEmployee(employeeId);
-                    LoadEmployees();
-                    MessageBox.Show("Сотрудник успешно удален", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    try
+                    {
+                        var row = dgvEmployees.SelectedRows[0];
+                        int employeeId = (int)row.Cells["Id"].Value;
+                        DatabaseHelper.DeleteEmployee(employeeId);
+                        LoadEmployees();
+                        MessageBox.Show("Сотрудник успешно удален", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"Ошибка при удалении сотрудника: {ex.Message}", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
                 }
             }
             else
             {
                 MessageBox.Show("Выберите сотрудника для удаления", "Информация", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private void EmployeeListForm_Resize(object sender, EventArgs e)
+        {
+            if (this.WindowState != FormWindowState.Minimized)
+            {
+                // Обновляем размер DataGridView при изменении размера формы
+                int bottomMargin = 80;
+                int topMargin = 110;
+                if (this.dgvEmployees != null)
+                {
+                    this.dgvEmployees.Height = this.ClientSize.Height - topMargin - bottomMargin;
+                    this.dgvEmployees.Width = this.ClientSize.Width - 40;
+                    
+                    // Обновляем позицию кнопок
+                    if (this.btnAdd != null)
+                    {
+                        this.btnAdd.Top = this.ClientSize.Height - 50;
+                        this.btnEdit.Top = this.ClientSize.Height - 50;
+                        this.btnDelete.Top = this.ClientSize.Height - 50;
+                        this.btnRefresh.Top = this.ClientSize.Height - 50;
+                        this.btnRefresh.Left = this.ClientSize.Width - 140;
+                    }
+                }
             }
         }
     }

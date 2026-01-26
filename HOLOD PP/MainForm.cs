@@ -152,13 +152,15 @@ namespace HOLOD_PP
             panelSidebar.Width = 250;
             panelSidebar.BackColor = Color.FromArgb(45, 55, 72);
             panelSidebar.Padding = new Padding(10);
-            panelSidebar.AutoScroll = false;
+            panelSidebar.AutoScroll = true; // Включаем прокрутку для большого количества кнопок
+            panelSidebar.MinimumSize = new Size(250, 0);
 
             // Контейнер для кнопок с вертикальным расположением
             var buttonContainer = new Panel();
-            buttonContainer.Dock = DockStyle.Fill;
+            buttonContainer.Dock = DockStyle.Top;
             buttonContainer.BackColor = Color.Transparent;
-            buttonContainer.Padding = new Padding(0, 0, 0, 60); // Отступ снизу для кнопки выхода
+            buttonContainer.AutoSize = true;
+            buttonContainer.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             panelSidebar.Controls.Add(buttonContainer);
 
             int yPos = 20;
@@ -237,31 +239,8 @@ namespace HOLOD_PP
                 }
             }
 
-            // Кнопка "Выход" - фиксируется внизу панели
-            var exitBtn = new Button();
-            exitBtn.Text = "🚪 Выход";
-            exitBtn.Font = new Font("Segoe UI", 10F);
-            exitBtn.ForeColor = Color.White;
-            exitBtn.BackColor = Color.FromArgb(239, 68, 68);
-            exitBtn.FlatStyle = FlatStyle.Flat;
-            exitBtn.FlatAppearance.BorderSize = 0;
-            exitBtn.TextAlign = ContentAlignment.MiddleLeft;
-            exitBtn.Padding = new Padding(15, 0, 0, 0);
-            exitBtn.Height = 40;
-            exitBtn.Width = panelSidebar.Width - 20;
-            exitBtn.Location = new Point(10, panelSidebar.Height - 50);
-            exitBtn.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            exitBtn.Cursor = Cursors.Hand;
-            exitBtn.Click += (s, e) => ShowExitDialog();
-            
-            Color exitColor = exitBtn.BackColor;
-            exitBtn.MouseEnter += (s, e) => 
-            {
-                exitBtn.BackColor = Color.FromArgb(Math.Min(255, exitColor.R + 20), Math.Min(255, exitColor.G + 20), Math.Min(255, exitColor.B + 20));
-            };
-            exitBtn.MouseLeave += (s, e) => { exitBtn.BackColor = exitColor; };
-            
-            panelSidebar.Controls.Add(exitBtn);
+            // Кнопка "Выход" - добавляется в контейнер
+            CreateSidebarButton("🚪 Выход", yPos, ShowExitDialog, Color.FromArgb(239, 68, 68), buttonContainer);
 
             this.Controls.Add(panelSidebar);
             panelSidebar.BringToFront();
@@ -468,8 +447,7 @@ namespace HOLOD_PP
             var form = formCreator();
             form.MdiParent = this;
             // Устанавливаем правильные размеры с учетом боковой панели
-            form.Dock = DockStyle.Fill;
-            form.Margin = new Padding(250, 0, 0, 0);
+            form.WindowState = FormWindowState.Maximized;
             form.FormClosed += ChildForm_FormClosed;
             form.Show();
         }
@@ -494,7 +472,48 @@ namespace HOLOD_PP
             
             contextMenu.Items.Add(backupItem);
             contextMenu.Items.Add(restoreItem);
-            contextMenu.Show(panelSidebar, new Point(panelSidebar.Width, panelSidebar.Controls[panelSidebar.Controls.Count - 3].Location.Y));
+            
+            // Безопасное получение позиции для контекстного меню
+            Point showLocation;
+            if (panelSidebar != null && panelSidebar.Controls.Count > 0)
+            {
+                // Находим кнопку резервного копирования или используем центр панели
+                var buttonContainer = panelSidebar.Controls[0] as Panel;
+                if (buttonContainer != null && buttonContainer.Controls.Count > 0)
+                {
+                    // Ищем кнопку "Резервное копирование"
+                    Control backupButton = null;
+                    foreach (Control ctrl in buttonContainer.Controls)
+                    {
+                        if (ctrl is Button btn && btn.Text.Contains("Резервное копирование"))
+                        {
+                            backupButton = ctrl;
+                            break;
+                        }
+                    }
+                    
+                    if (backupButton != null)
+                    {
+                        showLocation = panelSidebar.PointToScreen(new Point(panelSidebar.Width, backupButton.Top + backupButton.Height));
+                    }
+                    else
+                    {
+                        // Используем центр панели
+                        showLocation = panelSidebar.PointToScreen(new Point(panelSidebar.Width, panelSidebar.Height / 2));
+                    }
+                }
+                else
+                {
+                    showLocation = panelSidebar.PointToScreen(new Point(panelSidebar.Width, panelSidebar.Height / 2));
+                }
+            }
+            else
+            {
+                // Если панель недоступна, показываем меню в центре формы
+                showLocation = this.PointToScreen(new Point(this.Width / 2, this.Height / 2));
+            }
+            
+            contextMenu.Show(showLocation);
         }
 
         private void ShowTestDataDialog()
@@ -519,16 +538,47 @@ namespace HOLOD_PP
                 {
                     saveDialog.Filter = "Файл резервной копии SQL Server|*.bak";
                     saveDialog.FileName = $"HRDatabase_backup_{DateTime.Now:yyyyMMdd_HHmmss}.bak";
+                    saveDialog.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                    
                     if (saveDialog.ShowDialog() == DialogResult.OK)
                     {
-                        DatabaseHelper.BackupDatabase(saveDialog.FileName);
-                        MessageBox.Show("Резервная копия создана успешно", "Информация", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        // Показываем индикатор прогресса
+                        Cursor = Cursors.WaitCursor;
+                        try
+                        {
+                            DatabaseHelper.BackupDatabase(saveDialog.FileName);
+                            MessageBox.Show($"Резервная копия успешно создана:\n{saveDialog.FileName}", 
+                                "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        }
+                        finally
+                        {
+                            Cursor = Cursors.Default;
+                        }
                     }
                 }
             }
+            catch (System.UnauthorizedAccessException ex)
+            {
+                MessageBox.Show($"Ошибка доступа: Нет прав на запись в указанную директорию.\n\n" +
+                    $"Попробуйте выбрать другую директорию (например, Документы) или запустите программу от имени администратора.\n\n" +
+                    $"Детали: {ex.Message}", 
+                    "Ошибка доступа", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (System.IO.DirectoryNotFoundException ex)
+            {
+                MessageBox.Show($"Ошибка: Указанная директория не найдена.\n\n" +
+                    $"Проверьте правильность пути к файлу.\n\n" +
+                    $"Детали: {ex.Message}", 
+                    "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
             catch (Exception ex)
             {
-                MessageBox.Show($"Ошибка создания резервной копии: {ex.Message}", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Ошибка создания резервной копии:\n\n{ex.Message}\n\n" +
+                    $"Убедитесь, что:\n" +
+                    $"1. SQL Server запущен\n" +
+                    $"2. У вас есть права на запись в указанную директорию\n" +
+                    $"3. У службы SQL Server есть права на запись в указанную директорию", 
+                    "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

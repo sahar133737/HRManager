@@ -67,6 +67,7 @@ namespace HOLOD_PP.Forms
             }
             cmbEmployee.Location = new System.Drawing.Point(180, yPos);
             cmbEmployee.Size = new System.Drawing.Size(textBoxWidth, 21);
+            this.Controls.Add(cmbEmployee);
             yPos += 30;
 
             // Дата начала
@@ -74,6 +75,7 @@ namespace HOLOD_PP.Forms
             dtpStartDate.Format = DateTimePickerFormat.Short;
             dtpStartDate.Location = new System.Drawing.Point(180, yPos);
             dtpStartDate.Size = new System.Drawing.Size(textBoxWidth, 20);
+            this.Controls.Add(dtpStartDate);
             yPos += 30;
 
             // Дата окончания
@@ -81,15 +83,18 @@ namespace HOLOD_PP.Forms
             dtpEndDate.Format = DateTimePickerFormat.Short;
             dtpEndDate.Location = new System.Drawing.Point(180, yPos);
             dtpEndDate.Size = new System.Drawing.Size(textBoxWidth, 20);
+            this.Controls.Add(dtpEndDate);
             yPos += 30;
 
             // Количество дней
             lblDaysCount.Text = "Количество дней:";
             lblDaysCount.Location = new System.Drawing.Point(20, yPos);
             lblDaysCount.Size = new System.Drawing.Size(labelWidth, 20);
+            this.Controls.Add(lblDaysCount);
             txtDaysCount.Location = new System.Drawing.Point(180, yPos);
             txtDaysCount.Size = new System.Drawing.Size(textBoxWidth, 20);
             txtDaysCount.ReadOnly = true;
+            this.Controls.Add(txtDaysCount);
             yPos += 30;
 
             // Тип отпуска
@@ -98,6 +103,7 @@ namespace HOLOD_PP.Forms
             cmbVacationType.Items.AddRange(new string[] { "Основной", "Дополнительный" });
             cmbVacationType.Location = new System.Drawing.Point(180, yPos);
             cmbVacationType.Size = new System.Drawing.Size(textBoxWidth, 21);
+            this.Controls.Add(cmbVacationType);
             yPos += 30;
 
             // Статус
@@ -106,6 +112,7 @@ namespace HOLOD_PP.Forms
             cmbStatus.Items.AddRange(new string[] { "Запланирован", "Утвержден", "Использован" });
             cmbStatus.Location = new System.Drawing.Point(180, yPos);
             cmbStatus.Size = new System.Drawing.Size(textBoxWidth, 21);
+            this.Controls.Add(cmbStatus);
             yPos += 30;
 
             // Примечания
@@ -114,6 +121,7 @@ namespace HOLOD_PP.Forms
             txtNotes.ScrollBars = ScrollBars.Vertical;
             txtNotes.Location = new System.Drawing.Point(180, yPos);
             txtNotes.Size = new System.Drawing.Size(textBoxWidth, 80);
+            this.Controls.Add(txtNotes);
             yPos += 90;
 
             // Кнопки
@@ -121,11 +129,13 @@ namespace HOLOD_PP.Forms
             btnSave.Size = new System.Drawing.Size(100, 30);
             btnSave.Text = "Сохранить";
             btnSave.Click += btnSave_Click;
+            this.Controls.Add(btnSave);
 
             btnCancel.Location = new System.Drawing.Point(290, yPos);
             btnCancel.Size = new System.Drawing.Size(100, 30);
             btnCancel.Text = "Отмена";
             btnCancel.Click += btnCancel_Click;
+            this.Controls.Add(btnCancel);
 
             this.ClientSize = new System.Drawing.Size(470, yPos + 60);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Windows.Forms;
+using System.Drawing;
 using HOLOD_PP.Database;
 using HOLOD_PP.Models;
 
@@ -84,35 +85,69 @@ namespace HOLOD_PP.Forms
             this.dgvVacations.Name = "dgvVacations";
             this.dgvVacations.ReadOnly = true;
             this.dgvVacations.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            this.dgvVacations.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             this.dgvVacations.Size = new System.Drawing.Size(1000, 500);
-            this.dgvVacations.TabIndex = 0;
+            this.dgvVacations.BackgroundColor = Color.White;
+            this.dgvVacations.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(45, 55, 72);
+            this.dgvVacations.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            this.dgvVacations.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            this.dgvVacations.EnableHeadersVisualStyles = false;
+            this.dgvVacations.DefaultCellStyle.Font = new Font("Segoe UI", 9F);
+            this.dgvVacations.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 251);
             this.dgvVacations.DoubleClick += dgvVacations_DoubleClick;
+            this.dgvVacations.TabIndex = 0;
 
             // btnAdd
+            this.btnAdd.BackColor = Color.FromArgb(72, 187, 120);
+            this.btnAdd.FlatStyle = FlatStyle.Flat;
+            this.btnAdd.FlatAppearance.BorderSize = 0;
+            this.btnAdd.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            this.btnAdd.ForeColor = Color.White;
             this.btnAdd.Location = new System.Drawing.Point(12, 560);
-            this.btnAdd.Name = "btnAdd";
-            this.btnAdd.Size = new System.Drawing.Size(120, 30);
-            this.btnAdd.TabIndex = 1;
-            this.btnAdd.Text = "Добавить отпуск";
-            this.btnAdd.UseVisualStyleBackColor = true;
+            this.btnAdd.Size = new Size(120, 35);
+            this.btnAdd.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            this.btnAdd.Text = "+ Добавить";
+            this.btnAdd.Cursor = Cursors.Hand;
             this.btnAdd.Click += btnAdd_Click;
 
             // btnEdit
+            this.btnEdit.BackColor = Color.FromArgb(66, 153, 225);
+            this.btnEdit.FlatStyle = FlatStyle.Flat;
+            this.btnEdit.FlatAppearance.BorderSize = 0;
+            this.btnEdit.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            this.btnEdit.ForeColor = Color.White;
             this.btnEdit.Location = new System.Drawing.Point(142, 560);
-            this.btnEdit.Name = "btnEdit";
-            this.btnEdit.Size = new System.Drawing.Size(120, 30);
-            this.btnEdit.TabIndex = 2;
-            this.btnEdit.Text = "Редактировать";
-            this.btnEdit.UseVisualStyleBackColor = true;
+            this.btnEdit.Size = new Size(120, 35);
+            this.btnEdit.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            this.btnEdit.Text = "✎ Редактировать";
+            this.btnEdit.Cursor = Cursors.Hand;
             this.btnEdit.Click += btnEdit_Click;
 
+            // btnDelete
+            var btnDelete = new Button();
+            btnDelete.BackColor = Color.FromArgb(245, 101, 101);
+            btnDelete.FlatStyle = FlatStyle.Flat;
+            btnDelete.FlatAppearance.BorderSize = 0;
+            btnDelete.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btnDelete.ForeColor = Color.White;
+            btnDelete.Location = new System.Drawing.Point(272, 560);
+            btnDelete.Size = new Size(120, 35);
+            btnDelete.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnDelete.Text = "✗ Удалить";
+            btnDelete.Cursor = Cursors.Hand;
+            btnDelete.Click += btnDelete_Click;
+
             // btnRefresh
-            this.btnRefresh.Location = new System.Drawing.Point(892, 560);
-            this.btnRefresh.Name = "btnRefresh";
-            this.btnRefresh.Size = new System.Drawing.Size(120, 30);
-            this.btnRefresh.TabIndex = 3;
-            this.btnRefresh.Text = "Обновить";
-            this.btnRefresh.UseVisualStyleBackColor = true;
+            this.btnRefresh.BackColor = Color.FromArgb(160, 174, 192);
+            this.btnRefresh.FlatStyle = FlatStyle.Flat;
+            this.btnRefresh.FlatAppearance.BorderSize = 0;
+            this.btnRefresh.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            this.btnRefresh.ForeColor = Color.White;
+            this.btnRefresh.Location = new System.Drawing.Point(900, 560);
+            this.btnRefresh.Size = new Size(120, 35);
+            this.btnRefresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            this.btnRefresh.Text = "↻ Обновить";
+            this.btnRefresh.Cursor = Cursors.Hand;
             this.btnRefresh.Click += btnRefresh_Click;
 
             // VacationForm
@@ -120,6 +155,7 @@ namespace HOLOD_PP.Forms
             this.AutoScaleMode = AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1024, 600);
             this.Controls.Add(this.btnRefresh);
+            this.Controls.Add(btnDelete);
             this.Controls.Add(this.btnEdit);
             this.Controls.Add(this.btnAdd);
             this.Controls.Add(this.cmbStatus);
@@ -130,9 +166,60 @@ namespace HOLOD_PP.Forms
             this.Name = "VacationForm";
             this.Text = "График отпусков";
             this.WindowState = FormWindowState.Maximized;
+            this.BackColor = Color.FromArgb(240, 244, 248);
             ((System.ComponentModel.ISupportInitialize)(this.dgvVacations)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
+            
+            this.Resize += VacationForm_Resize;
+        }
+
+        private void VacationForm_Resize(object sender, EventArgs e)
+        {
+            if (this.WindowState != FormWindowState.Minimized && this.dgvVacations != null)
+            {
+                int bottomMargin = 80;
+                int topMargin = 50;
+                this.dgvVacations.Height = this.ClientSize.Height - topMargin - bottomMargin;
+                this.dgvVacations.Width = this.ClientSize.Width - 24;
+                
+                if (this.btnAdd != null)
+                {
+                    this.btnAdd.Top = this.ClientSize.Height - 50;
+                    this.btnEdit.Top = this.ClientSize.Height - 50;
+                    var btnDelete = this.Controls.OfType<Button>().FirstOrDefault(b => b.Text == "✗ Удалить");
+                    if (btnDelete != null) btnDelete.Top = this.ClientSize.Height - 50;
+                    this.btnRefresh.Top = this.ClientSize.Height - 50;
+                    this.btnRefresh.Left = this.ClientSize.Width - 140;
+                }
+            }
+        }
+
+        private void btnDelete_Click(object sender, EventArgs e)
+        {
+            if (dgvVacations.SelectedRows.Count > 0)
+            {
+                var result = MessageBox.Show("Вы уверены, что хотите удалить этот отпуск?", "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (result == DialogResult.Yes)
+                {
+                    try
+                    {
+                        var row = dgvVacations.SelectedRows[0];
+                        int vacationId = (int)row.Cells["Id"].Value;
+                        DatabaseHelper.DeleteVacation(vacationId);
+                        LoadVacations();
+                        MessageBox.Show("Отпуск успешно удален", "Успех", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"Ошибка при удалении отпуска: {ex.Message}", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+            }
+            else
+            {
+                MessageBox.Show("Выберите отпуск для удаления", "Информация", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
         }
 
         private void LoadEmployees()

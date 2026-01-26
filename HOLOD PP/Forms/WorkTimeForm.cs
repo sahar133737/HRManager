@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Windows.Forms;
+using System.Drawing;
 using HOLOD_PP.Database;
 using HOLOD_PP.Models;
 
@@ -94,25 +95,42 @@ namespace HOLOD_PP.Forms
             this.dgvWorkTime.Name = "dgvWorkTime";
             this.dgvWorkTime.ReadOnly = true;
             this.dgvWorkTime.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            this.dgvWorkTime.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             this.dgvWorkTime.Size = new System.Drawing.Size(1000, 500);
+            this.dgvWorkTime.BackgroundColor = Color.White;
+            this.dgvWorkTime.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(45, 55, 72);
+            this.dgvWorkTime.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+            this.dgvWorkTime.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            this.dgvWorkTime.EnableHeadersVisualStyles = false;
+            this.dgvWorkTime.DefaultCellStyle.Font = new Font("Segoe UI", 9F);
+            this.dgvWorkTime.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(249, 250, 251);
+            this.dgvWorkTime.DoubleClick += dgvWorkTime_DoubleClick;
             this.dgvWorkTime.TabIndex = 0;
 
             // btnAdd
+            this.btnAdd.BackColor = Color.FromArgb(72, 187, 120);
+            this.btnAdd.FlatStyle = FlatStyle.Flat;
+            this.btnAdd.FlatAppearance.BorderSize = 0;
+            this.btnAdd.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            this.btnAdd.ForeColor = Color.White;
             this.btnAdd.Location = new System.Drawing.Point(12, 560);
-            this.btnAdd.Name = "btnAdd";
-            this.btnAdd.Size = new System.Drawing.Size(120, 30);
-            this.btnAdd.TabIndex = 1;
-            this.btnAdd.Text = "Добавить запись";
-            this.btnAdd.UseVisualStyleBackColor = true;
+            this.btnAdd.Size = new Size(120, 35);
+            this.btnAdd.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            this.btnAdd.Text = "+ Добавить";
+            this.btnAdd.Cursor = Cursors.Hand;
             this.btnAdd.Click += btnAdd_Click;
 
             // btnRefresh
-            this.btnRefresh.Location = new System.Drawing.Point(892, 560);
-            this.btnRefresh.Name = "btnRefresh";
-            this.btnRefresh.Size = new System.Drawing.Size(120, 30);
-            this.btnRefresh.TabIndex = 2;
-            this.btnRefresh.Text = "Обновить";
-            this.btnRefresh.UseVisualStyleBackColor = true;
+            this.btnRefresh.BackColor = Color.FromArgb(160, 174, 192);
+            this.btnRefresh.FlatStyle = FlatStyle.Flat;
+            this.btnRefresh.FlatAppearance.BorderSize = 0;
+            this.btnRefresh.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            this.btnRefresh.ForeColor = Color.White;
+            this.btnRefresh.Location = new System.Drawing.Point(900, 560);
+            this.btnRefresh.Size = new Size(120, 35);
+            this.btnRefresh.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            this.btnRefresh.Text = "↻ Обновить";
+            this.btnRefresh.Cursor = Cursors.Hand;
             this.btnRefresh.Click += btnRefresh_Click;
 
             // WorkTimeForm
@@ -131,9 +149,50 @@ namespace HOLOD_PP.Forms
             this.Name = "WorkTimeForm";
             this.Text = "Учет рабочего времени";
             this.WindowState = FormWindowState.Maximized;
+            this.BackColor = Color.FromArgb(240, 244, 248);
             ((System.ComponentModel.ISupportInitialize)(this.dgvWorkTime)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
+            
+            this.Resize += WorkTimeForm_Resize;
+        }
+
+        private void WorkTimeForm_Resize(object sender, EventArgs e)
+        {
+            if (this.WindowState != FormWindowState.Minimized && this.dgvWorkTime != null)
+            {
+                int bottomMargin = 80;
+                int topMargin = 50;
+                this.dgvWorkTime.Height = this.ClientSize.Height - topMargin - bottomMargin;
+                this.dgvWorkTime.Width = this.ClientSize.Width - 24;
+                
+                if (this.btnAdd != null)
+                {
+                    this.btnAdd.Top = this.ClientSize.Height - 50;
+                    this.btnRefresh.Top = this.ClientSize.Height - 50;
+                    this.btnRefresh.Left = this.ClientSize.Width - 140;
+                }
+            }
+        }
+
+        private void dgvWorkTime_DoubleClick(object sender, EventArgs e)
+        {
+            if (dgvWorkTime.SelectedRows.Count > 0)
+            {
+                var row = dgvWorkTime.SelectedRows[0];
+                int recordId = (int)row.Cells["Id"].Value;
+                var records = DatabaseHelper.GetWorkTimeRecords(null, null, null);
+                var record = records.FirstOrDefault(r => r.Id == recordId);
+                if (record != null)
+                {
+                    // При редактировании передаем null, чтобы форма сама определила сотрудника из записи
+                    var form = new WorkTimeRecordForm(record, null);
+                    if (form.ShowDialog() == DialogResult.OK)
+                    {
+                        LoadWorkTimeRecords();
+                    }
+                }
+            }
         }
 
         private void LoadEmployees()
@@ -197,20 +256,23 @@ namespace HOLOD_PP.Forms
 
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            if (cmbEmployee.SelectedIndex <= 0)
+            int? employeeId = null;
+            
+            // Проверяем, выбран ли конкретный сотрудник в фильтре
+            if (cmbEmployee.SelectedIndex > 0 && cmbEmployee.SelectedItem != null)
             {
-                MessageBox.Show("Выберите сотрудника", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                var selected = cmbEmployee.SelectedItem.ToString();
+                if (selected.Contains("ID:"))
+                {
+                    var idPart = selected.Substring(selected.IndexOf("ID:") + 3).Trim(')');
+                    if (int.TryParse(idPart, out int id))
+                    {
+                        employeeId = id;
+                    }
+                }
             }
 
-            var selected = cmbEmployee.SelectedItem.ToString();
-            var idPart = selected.Substring(selected.IndexOf("ID:") + 3).Trim(')');
-            if (!int.TryParse(idPart, out int employeeId))
-            {
-                MessageBox.Show("Ошибка определения сотрудника", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
+            // Если сотрудник выбран в фильтре - используем его, иначе позволим выбрать в форме
             var form = new WorkTimeRecordForm(null, employeeId);
             if (form.ShowDialog() == DialogResult.OK)
             {

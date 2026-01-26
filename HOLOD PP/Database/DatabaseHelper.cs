@@ -12,7 +12,7 @@ namespace HOLOD_PP.Database
 {
     public class DatabaseHelper
     {
-        private static string connectionString = "Data Source=SAHAR\\SQLSERVER;Initial Catalog=HOLOD;Integrated Security=True;Connect Timeout=30;Encrypt=False;TrustServerCertificate=True";
+        private static string connectionString = @"Server=SAHAR\SQLSERVER;Database=HRDatabase;Integrated Security=true;";
 
         public static void InitializeDatabase()
         {
@@ -24,14 +24,19 @@ namespace HOLOD_PP.Database
                     try
                     {
                         connection.Open();
+                        // Проверяем, какая база данных используется
+                        System.Diagnostics.Debug.WriteLine($"Подключение к базе данных: {connection.Database}");
+                        System.Diagnostics.Debug.WriteLine($"Сервер: {connection.DataSource}");
                     }
                     catch (SqlException ex)
                     {
                         // Если база данных не существует, пытаемся создать её
                         if (ex.Number == 4060) // База данных не существует
                         {
+                            System.Diagnostics.Debug.WriteLine("База данных не существует, создаем...");
                             CreateDatabaseIfNotExists();
                             connection.Open();
+                            System.Diagnostics.Debug.WriteLine($"База данных создана и подключение установлено: {connection.Database}");
                         }
                         else
                         {
@@ -145,32 +150,69 @@ namespace HOLOD_PP.Database
                         throw new Exception($"Ошибка создания основных таблиц: {ex.Message}", ex);
                     }
 
-                    // Таблицы с внешними ключами могут не создаться сразу, но создадутся при необходимости
+                    // Создаем таблицы с внешними ключами (они создадутся даже если Employees пуста)
                     try
                     {
                         ExecuteNonQuery(connection, createOrdersTable);
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        // Игнорируем - таблица может быть создана позже
+                        // Логируем ошибку, но продолжаем
+                        System.Diagnostics.Debug.WriteLine($"Предупреждение при создании таблицы Orders: {ex.Message}");
+                        // Пробуем создать без внешнего ключа сначала
+                        var createOrdersTableNoFK = createOrdersTable.Replace(
+                            "FOREIGN KEY([EmployeeId]) REFERENCES [dbo].[Employees]([Id]) ON DELETE NO ACTION",
+                            "-- FOREIGN KEY будет добавлен позже");
+                        try
+                        {
+                            ExecuteNonQuery(connection, createOrdersTableNoFK);
+                        }
+                        catch
+                        {
+                            // Игнорируем
+                        }
                     }
 
                     try
                     {
                         ExecuteNonQuery(connection, createWorkTimeTable);
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        // Игнорируем
+                        System.Diagnostics.Debug.WriteLine($"Предупреждение при создании таблицы WorkTimeRecords: {ex.Message}");
+                        // Пробуем создать без внешнего ключа
+                        var createWorkTimeNoFK = createWorkTimeTable.Replace(
+                            "FOREIGN KEY([EmployeeId]) REFERENCES [dbo].[Employees]([Id]) ON DELETE NO ACTION,",
+                            "-- FOREIGN KEY будет добавлен позже,");
+                        try
+                        {
+                            ExecuteNonQuery(connection, createWorkTimeNoFK);
+                        }
+                        catch
+                        {
+                            // Игнорируем
+                        }
                     }
 
                     try
                     {
                         ExecuteNonQuery(connection, createVacationsTable);
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        // Игнорируем
+                        System.Diagnostics.Debug.WriteLine($"Предупреждение при создании таблицы Vacations: {ex.Message}");
+                        // Пробуем создать без внешнего ключа
+                        var createVacationsNoFK = createVacationsTable.Replace(
+                            "FOREIGN KEY([EmployeeId]) REFERENCES [dbo].[Employees]([Id]) ON DELETE NO ACTION",
+                            "-- FOREIGN KEY будет добавлен позже");
+                        try
+                        {
+                            ExecuteNonQuery(connection, createVacationsNoFK);
+                        }
+                        catch
+                        {
+                            // Игнорируем
+                        }
                     }
 
                     // Создание индексов для производительности (с обработкой ошибок)
@@ -195,12 +237,33 @@ namespace HOLOD_PP.Database
                     }
 
                     // Создание администратора по умолчанию
-                    CreateDefaultAdmin(connection);
+                    try
+                    {
+                        CreateDefaultAdmin(connection);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Логируем, но не прерываем инициализацию
+                        System.Diagnostics.Debug.WriteLine($"Ошибка создания администратора по умолчанию: {ex.Message}");
+                    }
+
+                    // Проверяем, что таблицы созданы
+                    var tablesCheck = @"
+                        SELECT COUNT(*) FROM sys.tables 
+                        WHERE name IN ('Users', 'Employees', 'Orders', 'WorkTimeRecords', 'Vacations')";
+                    using (var cmd = new SqlCommand(tablesCheck, connection))
+                    {
+                        var tablesCount = Convert.ToInt32(cmd.ExecuteScalar());
+                        if (tablesCount < 5)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"Предупреждение: Создано только {tablesCount} из 5 необходимых таблиц");
+                        }
+                    }
                 }
             }
             catch (Exception ex)
             {
-                throw new Exception($"Ошибка инициализации базы данных: {ex.Message}", ex);
+                throw new Exception($"Ошибка инициализации базы данных: {ex.Message}\n\nУбедитесь, что:\n1. SQL Server запущен\n2. База данных HOLOD существует или может быть создана\n3. У вас есть права на создание баз данных", ex);
             }
         }
 
@@ -444,6 +507,50 @@ namespace HOLOD_PP.Database
             using (var connection = new SqlConnection(connectionString))
             {
                 connection.Open();
+                
+                // Проверяем наличие связанных записей
+                var checkOrders = "SELECT COUNT(*) FROM [dbo].[Orders] WHERE [EmployeeId] = @id";
+                var checkWorkTime = "SELECT COUNT(*) FROM [dbo].[WorkTimeRecords] WHERE [EmployeeId] = @id";
+                var checkVacations = "SELECT COUNT(*) FROM [dbo].[Vacations] WHERE [EmployeeId] = @id";
+                var checkUsers = "SELECT COUNT(*) FROM [dbo].[Users] WHERE [EmployeeId] = @id";
+                
+                int ordersCount = 0, workTimeCount = 0, vacationsCount = 0, usersCount = 0;
+                
+                using (var cmd = new SqlCommand(checkOrders, connection))
+                {
+                    cmd.Parameters.AddWithValue("@id", id);
+                    ordersCount = Convert.ToInt32(cmd.ExecuteScalar());
+                }
+                
+                using (var cmd = new SqlCommand(checkWorkTime, connection))
+                {
+                    cmd.Parameters.AddWithValue("@id", id);
+                    workTimeCount = Convert.ToInt32(cmd.ExecuteScalar());
+                }
+                
+                using (var cmd = new SqlCommand(checkVacations, connection))
+                {
+                    cmd.Parameters.AddWithValue("@id", id);
+                    vacationsCount = Convert.ToInt32(cmd.ExecuteScalar());
+                }
+                
+                using (var cmd = new SqlCommand(checkUsers, connection))
+                {
+                    cmd.Parameters.AddWithValue("@id", id);
+                    usersCount = Convert.ToInt32(cmd.ExecuteScalar());
+                }
+                
+                if (ordersCount > 0 || workTimeCount > 0 || vacationsCount > 0 || usersCount > 0)
+                {
+                    var message = "Невозможно удалить сотрудника, так как существуют связанные записи:\n";
+                    if (ordersCount > 0) message += $"- Приказы: {ordersCount}\n";
+                    if (workTimeCount > 0) message += $"- Записи рабочего времени: {workTimeCount}\n";
+                    if (vacationsCount > 0) message += $"- Отпуска: {vacationsCount}\n";
+                    if (usersCount > 0) message += $"- Пользователи: {usersCount}\n";
+                    message += "\nСначала удалите все связанные записи.";
+                    throw new Exception(message);
+                }
+                
                 var query = "DELETE FROM [dbo].[Employees] WHERE [Id] = @id";
                 using (var command = new SqlCommand(query, connection))
                 {
@@ -569,6 +676,50 @@ namespace HOLOD_PP.Database
             }
         }
 
+        public static void UpdateOrder(Order order)
+        {
+            using (var connection = new SqlConnection(connectionString))
+            {
+                connection.Open();
+                var query = @"UPDATE [dbo].[Orders] SET 
+                    [OrderNumber] = @orderNumber,
+                    [OrderDate] = @orderDate,
+                    [OrderType] = @orderType,
+                    [EmployeeId] = @employeeId,
+                    [Content] = @content,
+                    [EffectiveDate] = @effectiveDate,
+                    [CreatedBy] = @createdBy
+                    WHERE [Id] = @id";
+
+                using (var command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@id", order.Id);
+                    command.Parameters.AddWithValue("@orderNumber", order.OrderNumber);
+                    command.Parameters.AddWithValue("@orderDate", order.OrderDate);
+                    command.Parameters.AddWithValue("@orderType", order.OrderType);
+                    command.Parameters.AddWithValue("@employeeId", order.EmployeeId);
+                    command.Parameters.AddWithValue("@content", (object)order.Content ?? DBNull.Value);
+                    command.Parameters.AddWithValue("@effectiveDate", order.EffectiveDate.HasValue ? (object)order.EffectiveDate.Value : DBNull.Value);
+                    command.Parameters.AddWithValue("@createdBy", (object)order.CreatedBy ?? DBNull.Value);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        public static void DeleteOrder(int id)
+        {
+            using (var connection = new SqlConnection(connectionString))
+            {
+                connection.Open();
+                var query = "DELETE FROM [dbo].[Orders] WHERE [Id] = @id";
+                using (var command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@id", id);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
         // CRUD операции для учета рабочего времени
         public static List<WorkTimeRecord> GetWorkTimeRecords(int? employeeId = null, DateTime? startDate = null, DateTime? endDate = null)
         {
@@ -639,6 +790,20 @@ namespace HOLOD_PP.Database
                 command.Parameters.AddWithValue("@overtimeHours", (object)record.OvertimeHours ?? DBNull.Value);
                 command.Parameters.AddWithValue("@notes", (object)record.Notes ?? DBNull.Value);
                 command.ExecuteNonQuery();
+            }
+        }
+
+        public static void DeleteWorkTimeRecord(int id)
+        {
+            using (var connection = new SqlConnection(connectionString))
+            {
+                connection.Open();
+                var query = "DELETE FROM [dbo].[WorkTimeRecords] WHERE [Id] = @id";
+                using (var command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@id", id);
+                    command.ExecuteNonQuery();
+                }
             }
         }
 
@@ -730,16 +895,78 @@ namespace HOLOD_PP.Database
             }
         }
 
-        // Резервное копирование
-        public static void BackupDatabase(string backupPath)
+        public static void DeleteVacation(int id)
         {
             using (var connection = new SqlConnection(connectionString))
             {
                 connection.Open();
+                var query = "DELETE FROM [dbo].[Vacations] WHERE [Id] = @id";
+                using (var command = new SqlCommand(query, connection))
+                {
+                    command.Parameters.AddWithValue("@id", id);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        // Резервное копирование
+        public static void BackupDatabase(string backupPath)
+        {
+            // Проверяем и создаем директорию, если её нет
+            var directory = System.IO.Path.GetDirectoryName(backupPath);
+            if (!string.IsNullOrEmpty(directory) && !System.IO.Directory.Exists(directory))
+            {
+                try
+                {
+                    System.IO.Directory.CreateDirectory(directory);
+                }
+                catch (Exception ex)
+                {
+                    throw new Exception($"Не удалось создать директорию для резервной копии: {ex.Message}", ex);
+                }
+            }
+
+            // Проверяем права на запись
+            try
+            {
+                // Пытаемся создать тестовый файл для проверки прав
+                var testFile = System.IO.Path.Combine(directory ?? "", "test_write.tmp");
+                System.IO.File.WriteAllText(testFile, "test");
+                System.IO.File.Delete(testFile);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Нет прав на запись в указанную директорию: {ex.Message}", ex);
+            }
+
+            // Удаляем файл, если он существует (для перезаписи)
+            if (System.IO.File.Exists(backupPath))
+            {
+                try
+                {
+                    System.IO.File.Delete(backupPath);
+                }
+                catch (Exception ex)
+                {
+                    throw new Exception($"Не удалось удалить существующий файл резервной копии: {ex.Message}", ex);
+                }
+            }
+
+            using (var connection = new SqlConnection(connectionString))
+            {
+                connection.Open();
                 var databaseName = connection.Database;
-                var backupQuery = $"BACKUP DATABASE [{databaseName}] TO DISK = '{backupPath}' WITH FORMAT";
+                
+                // Используем правильное экранирование пути для SQL Server
+                // Заменяем одинарные кавычки на двойные для SQL
+                var escapedPath = backupPath.Replace("'", "''");
+                
+                // Используем INIT для перезаписи и FORMAT для создания нового набора
+                var backupQuery = $"BACKUP DATABASE [{databaseName}] TO DISK = N'{escapedPath}' WITH INIT, FORMAT, COMPRESSION, CHECKSUM";
+                
                 using (var command = new SqlCommand(backupQuery, connection))
                 {
+                    command.CommandTimeout = 300; // 5 минут таймаут
                     command.ExecuteNonQuery();
                 }
             }

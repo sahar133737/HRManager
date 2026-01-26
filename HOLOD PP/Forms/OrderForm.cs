@@ -58,6 +58,7 @@ namespace HOLOD_PP.Forms
             txtOrderNumber.Location = new System.Drawing.Point(180, yPos);
             txtOrderNumber.Size = new System.Drawing.Size(textBoxWidth, 20);
             txtOrderNumber.ReadOnly = order.Id > 0;
+            this.Controls.Add(txtOrderNumber);
             yPos += 30;
 
             // Дата приказа
@@ -65,6 +66,7 @@ namespace HOLOD_PP.Forms
             dtpOrderDate.Location = new System.Drawing.Point(180, yPos);
             dtpOrderDate.Size = new System.Drawing.Size(textBoxWidth, 20);
             dtpOrderDate.Format = DateTimePickerFormat.Short;
+            this.Controls.Add(dtpOrderDate);
             yPos += 30;
 
             // Тип приказа
@@ -73,6 +75,7 @@ namespace HOLOD_PP.Forms
             cmbOrderType.Items.AddRange(new string[] { "Прием", "Перевод", "Увольнение", "Отпуск", "Командировка", "Поощрение", "Взыскание" });
             cmbOrderType.Location = new System.Drawing.Point(180, yPos);
             cmbOrderType.Size = new System.Drawing.Size(textBoxWidth, 21);
+            this.Controls.Add(cmbOrderType);
             yPos += 30;
 
             // Сотрудник
@@ -85,6 +88,7 @@ namespace HOLOD_PP.Forms
             }
             cmbEmployee.Location = new System.Drawing.Point(180, yPos);
             cmbEmployee.Size = new System.Drawing.Size(textBoxWidth, 21);
+            this.Controls.Add(cmbEmployee);
             yPos += 30;
 
             // Содержание
@@ -93,6 +97,7 @@ namespace HOLOD_PP.Forms
             txtContent.ScrollBars = ScrollBars.Vertical;
             txtContent.Location = new System.Drawing.Point(180, yPos);
             txtContent.Size = new System.Drawing.Size(textBoxWidth, 100);
+            this.Controls.Add(txtContent);
             yPos += 110;
 
             // Дата вступления в силу
@@ -101,6 +106,7 @@ namespace HOLOD_PP.Forms
             dtpEffectiveDate.Size = new System.Drawing.Size(textBoxWidth, 20);
             dtpEffectiveDate.Format = DateTimePickerFormat.Short;
             dtpEffectiveDate.Checked = false;
+            this.Controls.Add(dtpEffectiveDate);
             yPos += 40;
 
             // Кнопки
@@ -108,11 +114,13 @@ namespace HOLOD_PP.Forms
             btnSave.Size = new System.Drawing.Size(100, 30);
             btnSave.Text = "Сохранить";
             btnSave.Click += btnSave_Click;
+            this.Controls.Add(btnSave);
 
             btnCancel.Location = new System.Drawing.Point(290, yPos);
             btnCancel.Size = new System.Drawing.Size(100, 30);
             btnCancel.Text = "Отмена";
             btnCancel.Click += btnCancel_Click;
+            this.Controls.Add(btnCancel);
 
             this.ClientSize = new System.Drawing.Size(520, yPos + 60);
             this.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -182,7 +190,14 @@ namespace HOLOD_PP.Forms
 
             try
             {
-                DatabaseHelper.AddOrder(order);
+                if (order.Id > 0)
+                {
+                    DatabaseHelper.UpdateOrder(order);
+                }
+                else
+                {
+                    order.Id = DatabaseHelper.AddOrder(order);
+                }
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             }
